@@ -1,116 +1,271 @@
-import { Image, StyleSheet, Linking } from "react-native";
-import { Link } from "expo-router";
+import React, { useState } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  RefreshControl,
+  Alert,
+  TouchableOpacity,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
 
-import ParallaxScrollView from "@/components/ParallaxScrollView";
-import { ThemedText } from "@/components/ThemedText";
-import { ThemedView } from "@/components/ThemedView";
+import { ThemedText } from '@/components/ThemedText';
+import { ThemedView } from '@/components/ThemedView';
+import TaskCard from '@/components/TaskCard';
+import { useTask } from '@/context/TaskContext';
+import { useAuth } from '@/context/AuthContext';
+import { Colors, Spacing, BorderRadius, TaskStatusColors } from '@/constants/Colors';
 
-export default function HomeScreen() {
-  const handleVisitCodeGuide = () => {
-    Linking.openURL("https://codeguide.dev");
+export default function TasksScreen() {
+  const [activeTab, setActiveTab] = useState<'all' | 'todo' | 'in_progress' | 'completed'>('all');
+  const { tasks, loading, refreshTasks } = useTask();
+  const { profile } = useAuth();
+
+  const handleRefresh = async () => {
+    await refreshTasks();
   };
 
-  return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: "#ffffff", dark: "#1A1A1A" }}
-      headerImage={
-        <Image
-          source={require("@/assets/images/codeguide-logo.png")}
-          style={styles.logo}
-          resizeMode="contain"
-        />
-      }
-    >
+  const handleTaskPress = (taskId: string) => {
+    router.push(`/task/${taskId}`);
+  };
+
+  const handleCreateTask = () => {
+    router.push('/create');
+  };
+
+  const getFilteredTasks = () => {
+    if (activeTab === 'all') {
+      return tasks;
+    }
+    return tasks.filter(task => task.status === activeTab);
+  };
+
+  const getTabCount = (status: 'todo' | 'in_progress' | 'completed') => {
+    return tasks.filter(task => task.status === status).length;
+  };
+
+  const tabs = [
+    { key: 'all', label: 'All', count: tasks.length },
+    { key: 'todo', label: 'To Do', count: getTabCount('todo') },
+    { key: 'in_progress', label: 'In Progress', count: getTabCount('in_progress') },
+    { key: 'completed', label: 'Completed', count: getTabCount('completed') },
+  ];
+
+  if (!profile?.team_id) {
+    return (
       <ThemedView style={styles.container}>
-        <ThemedText type="title" style={styles.title}>
-          CodeGuide Starter Kit
-        </ThemedText>
-
-        <ThemedText style={styles.description}>
-          A modern cross-platform mobile application starter template built with
-          Expo and Firebase, featuring authentication and real-time database
-          integration.
-        </ThemedText>
-
-        <ThemedView style={styles.ctaContainer}>
-          <ThemedView
-            style={styles.ctaButton}
-            onTouchEnd={handleVisitCodeGuide}
-          >
-            <ThemedText style={styles.ctaText}>Visit CodeGuide</ThemedText>
-          </ThemedView>
-        </ThemedView>
-
-        <ThemedView style={styles.featuresContainer}>
-          <ThemedText type="subtitle" style={styles.featuresTitle}>
-            Key Features
+        <View style={styles.noTeamContainer}>
+          <Ionicons name="people-outline" size={64} color={Colors.dark.textSecondary} />
+          <ThemedText type="subtitle" style={styles.noTeamTitle}>
+            No Team Yet
           </ThemedText>
-          <ThemedText style={styles.featureItem}>
-            • Firebase Authentication
+          <ThemedText style={styles.noTeamDescription}>
+            You need to join or create a team to start managing tasks.
           </ThemedText>
-          <ThemedText style={styles.featureItem}>
-            • Real-time Database Integration
-          </ThemedText>
-          <ThemedText style={styles.featureItem}>
-            • Cross-platform Support
-          </ThemedText>
-          <ThemedText style={styles.featureItem}>
-            • Modern UI Components
-          </ThemedText>
-          <ThemedText style={styles.featureItem}>
-            • File-based Routing
-          </ThemedText>
-        </ThemedView>
+        </View>
       </ThemedView>
-    </ParallaxScrollView>
+    );
+  }
+
+  return (
+    <ThemedView style={styles.container}>
+      <View style={styles.header}>
+        <ThemedText type="title" style={styles.title}>
+          Tasks
+        </ThemedText>
+        <TouchableOpacity
+          style={styles.createButton}
+          onPress={handleCreateTask}
+          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+        >
+          <Ionicons name="add" size={24} color={Colors.dark.textLight} />
+        </TouchableOpacity>
+      </View>
+
+      <View style={styles.tabsContainer}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.tabsContent}
+        >
+          {tabs.map((tab) => (
+            <TouchableOpacity
+              key={tab.key}
+              style={[
+                styles.tab,
+                activeTab === tab.key && styles.activeTab,
+              ]}
+              onPress={() => setActiveTab(tab.key as any)}
+            >
+              <Text
+                style={[
+                  styles.tabText,
+                  activeTab === tab.key && styles.activeTabText,
+                ]}
+              >
+                {tab.label}
+              </Text>
+              {tab.count > 0 && (
+                <View style={styles.countBadge}>
+                  <Text style={styles.countText}>{tab.count}</Text>
+                </View>
+              )}
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+      </View>
+
+      <ScrollView
+        style={styles.tasksContainer}
+        contentContainerStyle={styles.tasksContent}
+        refreshControl={
+          <RefreshControl
+            refreshing={loading}
+            onRefresh={handleRefresh}
+            tintColor={Colors.dark.accent}
+            colors={[Colors.dark.accent]}
+          />
+        }
+        showsVerticalScrollIndicator={false}
+      >
+        {getFilteredTasks().length === 0 ? (
+          <View style={styles.emptyContainer}>
+            <Ionicons
+              name="checkmark-circle-outline"
+              size={64}
+              color={Colors.dark.textSecondary}
+            />
+            <ThemedText type="subtitle" style={styles.emptyTitle}>
+              No Tasks Found
+            </ThemedText>
+            <ThemedText style={styles.emptyDescription}>
+              {activeTab === 'all'
+                ? 'Start by creating your first task!'
+                : `No ${activeTab.replace('_', ' ')} tasks yet.`}
+            </ThemedText>
+          </View>
+        ) : (
+          getFilteredTasks().map((task) => (
+            <TaskCard
+              key={task.id}
+              task={task}
+              onPress={() => handleTaskPress(task.id)}
+            />
+          ))
+        )}
+      </ScrollView>
+    </ThemedView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    padding: 20,
   },
-  logo: {
-    height: 120,
-    width: "100%",
-    position: "absolute",
-    bottom: 20,
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.md,
   },
   title: {
     fontSize: 28,
-    textAlign: "center",
-    marginBottom: 16,
+    fontWeight: 'bold',
   },
-  description: {
-    textAlign: "center",
-    marginBottom: 32,
-    lineHeight: 24,
+  createButton: {
+    backgroundColor: Colors.dark.accent,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: Colors.dark.shadow,
+    shadowOffset: {
+      width: 0,
+      height: 2,
+    },
+    shadowOpacity: 0.2,
+    shadowRadius: 3.84,
+    elevation: 5,
   },
-  ctaContainer: {
-    alignItems: "center",
-    marginBottom: 40,
+  tabsContainer: {
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.dark.border,
   },
-  ctaButton: {
-    backgroundColor: "#007AFF",
-    paddingVertical: 16,
-    paddingHorizontal: 32,
-    borderRadius: 12,
+  tabsContent: {
+    paddingHorizontal: Spacing.lg,
   },
-  ctaText: {
-    color: "#FFFFFF",
-    fontSize: 18,
-    fontWeight: "600",
+  tab: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.md,
+    marginRight: Spacing.sm,
+    borderBottomWidth: 2,
+    borderBottomColor: 'transparent',
   },
-  featuresContainer: {
-    marginTop: 20,
+  activeTab: {
+    borderBottomColor: Colors.dark.accent,
   },
-  featuresTitle: {
-    marginBottom: 16,
+  tabText: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: Colors.dark.textSecondary,
   },
-  featureItem: {
-    marginBottom: 8,
-    fontSize: 16,
-    lineHeight: 24,
+  activeTabText: {
+    color: Colors.dark.accent,
+    fontWeight: '600',
+  },
+  countBadge: {
+    backgroundColor: Colors.dark.cardBackground,
+    borderRadius: 10,
+    minWidth: 20,
+    height: 20,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginLeft: Spacing.xs,
+    paddingHorizontal: 6,
+  },
+  countText: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: Colors.dark.textSecondary,
+  },
+  tasksContainer: {
+    flex: 1,
+  },
+  tasksContent: {
+    padding: Spacing.lg,
+  },
+  emptyContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingVertical: Spacing.xxl,
+  },
+  emptyTitle: {
+    marginTop: Spacing.md,
+    marginBottom: Spacing.sm,
+  },
+  emptyDescription: {
+    textAlign: 'center',
+    color: Colors.dark.textSecondary,
+  },
+  noTeamContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: Spacing.xl,
+  },
+  noTeamTitle: {
+    marginTop: Spacing.md,
+    marginBottom: Spacing.sm,
+  },
+  noTeamDescription: {
+    textAlign: 'center',
+    color: Colors.dark.textSecondary,
   },
 });

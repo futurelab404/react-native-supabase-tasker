@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "codeguide-expo-firebase",
-    "slug": "codeguide-expo-firebase",
+    "name": "FieldFlow",
+    "slug": "fieldflow",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -30,7 +30,17 @@
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#ffffff"
+          "backgroundColor": "#0c1e3e"
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/icon.png",
+          "color": "#2ed4a9",
+          "sounds": [
+            "./assets/audio/notification.wav"
+          ]
         }
       ]
     ],
